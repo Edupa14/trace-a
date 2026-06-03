@@ -1,0 +1,33 @@
+{
+  "name": "trace-a",
+  "short_name": "trace-a",
+  "description": "OpenTelemetry trace viewer — SQL assembler & project manager for Go microservices",
+  "start_url": "/traces",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#020617",
+  "theme_color": "#6366f1",
+  "categories": ["developer", "productivity"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Trazas",
+      "url": "/traces",
+      "description": "Ver trazas OTel en tiempo real"
+    },
+    {
+      "name": "HTTP Client",
+      "url": "/projects/http",
+      "description": "Enviar peticiones HTTP"
+    }
+  ]
+}

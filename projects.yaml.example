@@ -1,0 +1,70 @@
+projects_dir: ~/projects
+
+# Global environment variables shared across all projects.
+# Copy this file to projects.yaml and fill in your values.
+# Project-specific variables override global ones when starting a service.
+envs:
+    local:
+        DEBUG_MODE: "true"
+        ENDPOINT_COLLECTOR_OTLP: localhost:4317
+        APP_ENV: local
+        LOG_LEVEL: debug
+    staging:
+        DEBUG_MODE: "true"
+        ENDPOINT_COLLECTOR_OTLP: localhost:4317
+        APP_ENV: staging
+        LOG_LEVEL: info
+        DB_HOST: localhost
+        DB_PORT: "5433"
+        DB_NAME: myapp_staging
+        DB_USER: app_user
+        DB_PASS: ""
+        DB_SSLMODE: disable
+        RK_GIN_0_PORT: "8080"
+    production:
+        DEBUG_MODE: "false"
+        ENDPOINT_COLLECTOR_OTLP: localhost:4317
+        APP_ENV: production
+        LOG_LEVEL: warn
+        DB_HOST: localhost
+        DB_PORT: "5434"
+        DB_NAME: myapp_production
+        DB_USER: app_user
+        DB_PASS: ""
+        DB_SSLMODE: require
+        RK_GIN_0_PORT: "8080"
+
+projects:
+    - name: orders-api
+      path: ~/projects/orders-api
+      cmd: go run .
+      port: 8091
+      port_env: RK_GIN_0_PORT
+      envs:
+        local:
+            RK_APP_NAME: orders-api
+            RK_GIN_0_PORT: "8091"
+            DB_HOST: localhost
+            DB_PORT: "5432"
+            DB_NAME: orders_local
+        staging:
+            RK_APP_NAME: orders-api
+        production:
+            RK_APP_NAME: orders-api
+
+    - name: inventory-api
+      path: ~/projects/inventory-api
+      cmd: go run .
+      port: 8092
+      port_env: RK_GIN_0_PORT
+      envs:
+        local:
+            RK_APP_NAME: inventory-api
+            RK_GIN_0_PORT: "8092"
+            DB_HOST: localhost
+            DB_PORT: "5432"
+            DB_NAME: inventory_local
+        staging:
+            RK_APP_NAME: inventory-api
+        production:
+            RK_APP_NAME: inventory-api

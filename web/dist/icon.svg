@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#0f172a"/>
+  <!-- Trace bars (Jaeger-style) -->
+  <rect x="80" y="140" width="320" height="28" rx="14" fill="#6366f1"/>
+  <rect x="80" y="200" width="200" height="28" rx="14" fill="#4f46e5" opacity="0.8"/>
+  <rect x="160" y="260" width="240" height="28" rx="14" fill="#4f46e5" opacity="0.6"/>
+  <rect x="200" y="320" width="140" height="28" rx="14" fill="#22d3ee" opacity="0.9"/>
+  <!-- SQL indicator -->
+  <rect x="200" y="380" width="80" height="28" rx="14" fill="#10b981"/>
+  <!-- Connecting lines -->
+  <line x1="107" y1="168" x2="107" y2="384" stroke="#334155" stroke-width="2"/>
+  <line x1="107" y1="228" x2="174" y2="274" stroke="#334155" stroke-width="2"/>
+  <line x1="174" y1="288" x2="214" y2="326" stroke="#334155" stroke-width="2"/>
+  <line x1="214" y1="348" x2="214" y2="384" stroke="#334155" stroke-width="2"/>
+</svg>

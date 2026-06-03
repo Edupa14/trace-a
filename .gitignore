@@ -1,0 +1,28 @@
+# Binarios compilados
+trace-a
+trace-a.exe
+
+# Datos de runtime (pueden contener credenciales)
+.traces.json
+.requests.json
+
+# Configuración local con credenciales — copiar de projects.yaml.example
+projects.yaml
+
+# Dependencias Node
+web/node_modules/
+
+# Paquetes de distribución (solo raíz, no web/dist)
+/dist/
+
+# Go build cache
+*.test
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
