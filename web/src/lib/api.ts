@@ -1,6 +1,8 @@
-import type { GlobalConfig, HistoryEntry, ProjectConfig, SavedRequest, Trace, TraceSummary, ProjectStatus } from './types'
+import type { Collection, GlobalConfig, HistoryEntry, ProjectConfig, RequestItem, SavedRequest, Trace, TraceSummary, ProjectStatus } from './types'
 
 const get = <T>(url: string) => fetch(url).then(r => r.json() as Promise<T>)
+const put = <T>(url: string, body: unknown) =>
+  fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json() as Promise<T>)
 const del = (url: string) => fetch(url, { method: 'DELETE' })
 const post = <T>(url: string, body?: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json() as Promise<T>)
@@ -25,9 +27,23 @@ export const api = {
     patch: (body: Partial<{ projects_dir: string; envs: Record<string, Record<string, string>> }>) =>
       patch<GlobalConfig>('/api/config', body),
   },
+  collections: {
+    list: (project?: string) => get<Collection[]>(`/api/collections${project ? `?project=${encodeURIComponent(project)}` : ''}`),
+    create: (name: string, projectName: string) => post<Collection>('/api/collections', { name, project_name: projectName }),
+    rename: (id: string, name: string) => put<Collection>(`/api/collections/${id}`, { name }),
+    delete: (id: string) => fetch(`/api/collections/${id}`, { method: 'DELETE' }),
+    addItem: (collectionId: string, item: Omit<RequestItem, 'id'>) =>
+      post<Collection>(`/api/collections/${collectionId}/items`, item),
+    updateItem: (collectionId: string, itemId: string, item: RequestItem) =>
+      put<Collection>(`/api/collections/${collectionId}/items/${itemId}`, item),
+    deleteItem: (collectionId: string, itemId: string) =>
+      fetch(`/api/collections/${collectionId}/items/${itemId}`, { method: 'DELETE' }),
+    import: (col: Omit<Collection, 'id' | 'created_at'>) =>
+      post<Collection>('/api/collections/import', col),
+  },
   http: {
     send: (req: { method: string; url: string; headers: Record<string, string>; body: string }) =>
-      post<HistoryEntry>('/api/http/send', req),
+      post<HistoryEntry | { error: string }>('/api/http/send', req),
     saved: {
       list: () => get<SavedRequest[]>('/api/http/saved'),
       save: (r: Omit<SavedRequest, 'id' | 'saved_at'>) => post<SavedRequest>('/api/http/saved', r),

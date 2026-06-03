@@ -85,3 +85,33 @@ export interface LogLine {
   text: string
   is_error: boolean
 }
+
+export interface RequestItem {
+  id: string
+  name: string
+  method: string
+  url: string
+  headers: Record<string, string>
+  body: string
+  description?: string
+}
+
+export interface Collection {
+  id: string
+  name: string
+  project_name: string
+  items: RequestItem[]
+  created_at: string
+}
+
+export interface Tab {
+  id: string
+  name: string
+  method: string
+  url: string
+  headers: { key: string; value: string }[]
+  body: string
+  collectionId?: string
+  itemId?: string
+  isDirty: boolean
+}

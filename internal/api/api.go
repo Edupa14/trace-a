@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/edupa/trace-a/internal/collections"
 	"github.com/edupa/trace-a/internal/httpclient"
 	"github.com/edupa/trace-a/internal/projects"
 	"github.com/edupa/trace-a/internal/store"
@@ -16,13 +17,14 @@ type Handler struct {
 	store       *store.Store
 	projects    *projects.Manager
 	httpClient  *httpclient.Store
+	cols        *collections.Store
 	grpcAddr    string
 	configPath  string
 	webFS       fs.FS
 }
 
-func New(s *store.Store, pm *projects.Manager, hc *httpclient.Store, grpcAddr, configPath string, webFS fs.FS) *Handler {
-	return &Handler{store: s, projects: pm, httpClient: hc, grpcAddr: grpcAddr, configPath: configPath, webFS: webFS}
+func New(s *store.Store, pm *projects.Manager, hc *httpclient.Store, cols *collections.Store, grpcAddr, configPath string, webFS fs.FS) *Handler {
+	return &Handler{store: s, projects: pm, httpClient: hc, cols: cols, grpcAddr: grpcAddr, configPath: configPath, webFS: webFS}
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -36,6 +38,11 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("/api/projects", h.handleProjects)
 	mux.HandleFunc("/api/projects/", h.handleProject)
 	mux.HandleFunc("/api/config", h.handleConfig)
+
+	// Collections
+	mux.HandleFunc("/api/collections", h.handleCollections)
+	mux.HandleFunc("/api/collections/import", h.handleCollectionsImport)
+	mux.HandleFunc("/api/collections/", h.handleCollection)
 
 	// HTTP client
 	mux.HandleFunc("/api/http/send", h.handleSend)
@@ -317,6 +324,113 @@ func (h *Handler) handleHistoryItem(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ── Collections ──────────────────────────────────────────────────────────────
+
+func (h *Handler) handleCollections(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		project := r.URL.Query().Get("project")
+		writeJSON(w, h.cols.List(project))
+	case http.MethodPost:
+		var body struct {
+			Name        string `json:"name"`
+			ProjectName string `json:"project_name"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, h.cols.Create(body.Name, body.ProjectName))
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (h *Handler) handleCollectionsImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var col collections.Collection
+	if err := json.NewDecoder(r.Body).Decode(&col); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, h.cols.Import(col))
+}
+
+func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
+	// /api/collections/:id  or  /api/collections/:id/items  or  /api/collections/:id/items/:itemId
+	path := strings.TrimPrefix(r.URL.Path, "/api/collections/")
+	parts := strings.SplitN(path, "/", 3)
+	colID := parts[0]
+
+	// Collection-level operations
+	if len(parts) == 1 {
+		switch r.Method {
+		case http.MethodPut:
+			var body struct{ Name string `json:"name"` }
+			json.NewDecoder(r.Body).Decode(&body)
+			if c, ok := h.cols.Update(colID, body.Name); ok {
+				writeJSON(w, c)
+			} else {
+				http.Error(w, "not found", http.StatusNotFound)
+			}
+		case http.MethodDelete:
+			if !h.cols.Delete(colID) {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+		return
+	}
+
+	// /api/collections/:id/items
+	if len(parts) >= 2 && parts[1] == "items" {
+		if len(parts) == 2 {
+			// POST new item
+			if r.Method != http.MethodPost {
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			var item collections.RequestItem
+			if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if c, ok := h.cols.AddItem(colID, item); ok {
+				writeJSON(w, c)
+			} else {
+				http.Error(w, "collection not found", http.StatusNotFound)
+			}
+			return
+		}
+		// /api/collections/:id/items/:itemId
+		itemID := parts[2]
+		switch r.Method {
+		case http.MethodPut:
+			var item collections.RequestItem
+			json.NewDecoder(r.Body).Decode(&item)
+			if c, ok := h.cols.UpdateItem(colID, itemID, item); ok {
+				writeJSON(w, c)
+			} else {
+				http.Error(w, "not found", http.StatusNotFound)
+			}
+		case http.MethodDelete:
+			if !h.cols.DeleteItem(colID, itemID) {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	}
+}
+
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 func writeJSON(w http.ResponseWriter, v interface{}) {
@@ -327,7 +441,7 @@ func writeJSON(w http.ResponseWriter, v interface{}) {
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

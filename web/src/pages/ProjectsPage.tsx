@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { CollectionsPanel } from '../components/projects/CollectionsPanel'
+import { TabBar } from '../components/projects/TabBar'
 import { api } from '../lib/api'
 import { useProjects } from '../hooks/useProjects'
 import type { GlobalConfig, ProjectConfig, ProjectStatus } from '../lib/types'
@@ -232,6 +234,20 @@ function ProjectItem({ p, selected, selectedEnv, onEnvChange, onSelect, onStart,
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
+// Small wrappers that hide themselves on non-HTTP routes
+function HttpCollectionsPanel({ projects }: { projects: import('../lib/types').ProjectStatus[] }) {
+  const loc = useLocation()
+  const isHttp = loc.pathname === '/projects/http' || loc.pathname === '/projects/history'
+  if (!isHttp) return null
+  return <div className="w-56 shrink-0 border-r border-slate-800"><CollectionsPanel projects={projects} /></div>
+}
+
+function HttpTabBar() {
+  const loc = useLocation()
+  if (loc.pathname !== '/projects/http') return null
+  return <TabBar />
+}
+
 export function ProjectsPage() {
   const navigate = useNavigate()
   const { projects, start, stop, reload } = useProjects(true)
@@ -323,25 +339,33 @@ export function ProjectsPage() {
       </aside>
 
       {/* Right panel */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Sub-tabs */}
-        <div className="flex border-b border-slate-800 bg-slate-900/50 shrink-0">
-          {tabs.map(t => (
-            <NavLink key={t.to} to={t.to}
-              className={({ isActive }) =>
-                `px-4 py-2 text-xs font-medium transition-colors ${isActive ? 'border-b-2 border-indigo-500 text-slate-200' : 'text-slate-500 hover:text-slate-300'}`
-              }>
-              {t.label}
-              {t.to === '/projects/logs' && selectedProject ? ` · ${selectedProject}` : ''}
-            </NavLink>
-          ))}
+      <div className="flex-1 flex overflow-hidden">
+
+        {/* Collections panel — only visible on HTTP client */}
+        <HttpCollectionsPanel projects={projects} />
+
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Sub-tabs */}
+          <div className="flex border-b border-slate-800 bg-slate-900/50 shrink-0">
+            {tabs.map(t => (
+              <NavLink key={t.to} to={t.to}
+                className={({ isActive }) =>
+                  `px-4 py-2 text-xs font-medium transition-colors ${isActive ? 'border-b-2 border-indigo-500 text-slate-200' : 'text-slate-500 hover:text-slate-300'}`
+                }>
+                {t.label}
+                {t.to === '/projects/logs' && selectedProject ? ` · ${selectedProject}` : ''}
+              </NavLink>
+            ))}
+          </div>
+          {/* Tab bar only on HTTP client */}
+          <HttpTabBar />
+          {/* Sub-page content */}
+          <Outlet context={{
+            selectedProject,
+            setSelectedProject,
+            isRunning: (name: string) => projects.find(p => p.name === name)?.status === 'running',
+          }} />
         </div>
-        {/* Sub-page content */}
-        <Outlet context={{
-          selectedProject,
-          setSelectedProject,
-          isRunning: (name: string) => projects.find(p => p.name === name)?.status === 'running',
-        }} />
       </div>
 
       {/* Modal */}
