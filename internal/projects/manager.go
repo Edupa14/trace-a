@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -159,6 +160,8 @@ func (m *Manager) Start(name, env, otlpAddr string) error {
 
 	cmd := exec.Command(parts[0], parts[1:]...)
 	cmd.Dir = cfg.Path
+	// Create new process group so we can kill all child processes
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	// Merge: global env vars → project-specific vars (project overrides global)
 	merged := make(map[string]string)
@@ -234,8 +237,9 @@ func (m *Manager) Stop(name string) error {
 	if !ok {
 		return fmt.Errorf("project %q is not running", name)
 	}
-	if err := proc.cmd.Process.Kill(); err != nil {
-		return fmt.Errorf("kill %q: %w", name, err)
+	// Kill entire process group (includes all child processes created by go run)
+	if proc.cmd.Process != nil {
+		syscall.Kill(-proc.cmd.Process.Pid, syscall.SIGKILL)
 	}
 	return nil
 }
